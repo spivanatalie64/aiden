@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  aiden:
+    build: 
+      context: ./opt/aiden
+      dockerfile: Dockerfile
+    container_name: aiden-agent
+    environment:
+      - AIDEN_SANDBOX=1
+      - AIDEN_CONTAINER=1
+      - PYTHONPATH=/opt/aiden/opt/aiden
+    volumes:
+      - ./aiden-agent.img:/opt/aiden/aiden-agent.img:ro
+      - aiden-data:/opt/aiden/.aiden/cache
+    ports:
+      - "8080:8080"
+    # Restart policy
+    restart: unless-stopped
+
+volumes:
+  aiden-data:

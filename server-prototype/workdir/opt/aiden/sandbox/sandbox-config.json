@@ -1,0 +1,32 @@
+{
+  "sandbox_type": "user_namespace",
+  "mount_namespaces": true,
+  "mount_proc": false,
+  "mount_sys": false,
+  "mount_dev": false,
+  "mount_tmp": "limited",
+  "mount_home": "none",
+  "blocked_paths": [
+    "/etc",
+    "/var", 
+    "/home",
+    "/usr",
+    "/opt"
+  ],
+  "allowed_paths": [
+    "/tmp/aiden-data",
+    "~/.aiden/cache",
+    "/tmp/.aiden"
+  ],
+  "allowed_syscalls": [
+    "write", "read", "open", "close", "exit", "spawn", "fork"
+  ],
+  "denied_syscalls": [
+    "ptrace", "setuid", "setgid", "capsh", "mount", "umount",
+    "pivot_root", "chroot"
+  ],
+  "network_access": "denied",
+  "x11_access": "denied",
+  "pulseaudio_access": "denied",
+  "credit_enforcement": "always_on"
+}

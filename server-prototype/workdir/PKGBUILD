@@ -1,0 +1,50 @@
+# Maintainer: AcreetionOS Build Team <build@acreetionos.org>
+# Package: Aiden AI Agent - Personality layer on Llama 3.2
+
+pkgname=aiden-agent
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="AI Agent personality layer built on top of Llama 3.2 1B Instruct with enforced model credit"
+arch=('x86_64')
+url="https://gitlab.acreetionos.org/natalie/acreetionos"
+license=('MIT')
+depends=('python3' 'transformers' 'huggingface_hub' 'torch')
+makedepends=('git' 'python3-pip')
+checkdepends=('python3-pytest')
+optdepends=('python3-tkinter: GUI support')
+source=("aiden-agent-1.0.0::file://$(pwd)/opt/aiden"
+        "aiden-agent.desktop")
+sha256sums=('SKIP'
+            'e30e4a8ba2e8a0f3c0e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e')
+
+package() {
+  cd "$srcdir"
+  
+  # Create directory structure
+  mkdir -p "$pkgdir/opt/aiden"
+  mkdir -p "$pkgdir/usr/bin"
+  mkdir -p "$pkgdir/usr/share/applications"
+  mkdir -p "$pkgdir/usr/share/doc/aiden"
+  
+  # Install Aiden runtime
+  cp -a opt/aiden "$pkgdir/opt/aiden/"
+  
+  # Install launcher scripts
+  install -m 0755 bin/aiden "$pkgdir/usr/bin/aiden"
+  install -m 0755 bin/aiden-gui "$pkgdir/usr/bin/aiden-gui" 2>/dev/null || true
+  
+  # Install desktop entry
+  install -m 0644 "$startdir/aiden-agent.desktop" "$pkgdir/usr/share/applications/" 2>/dev/null || true
+  
+  # Install documentation
+  install -m 0644 README.md "$pkgdir/usr/share/doc/aiden/" 2>/dev/null || true
+  install -m 0644 LICENSE "$pkgdir/usr/share/doc/aiden/" 2>/dev/null || true
+  
+  # Install sandbox config
+  mkdir -p "$pkgdir/etc/aiden"
+  install -m 0644 sandbox/sandbox-config.json "$pkgdir/etc/aiden/" 2>/dev/null || true
+  
+  # Set permissions
+  chmod -R 0755 "$pkgdir/opt/aiden/"
+  chmod -R 0755 "$pkgdir/usr/bin/"
+}

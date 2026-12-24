@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Aiden AI Agent Launcher
+# Orchestrates Qwen, Llama, and Gemma models with subagent capability and cost warnings
+
+set -euo pipefail
+
+ENROOT_ROOT="/opt/aiden"
+
+# Activate embedded venv
+source "$ENROOT_ROOT/venv/bin/activate"
+
+# Import and use the multi-model credit tracker with subagent support
+PYTHON_SCRIPT="
+import sys
+sys.path.insert(0, '$ENROOT_ROOT/opt/aiden/scripts')
+from credit_response import CreditTracker
+
+tracker = CreditTracker()
+
+# Calculate total subagent model size
+total_size = 0
+subagent_models = []
+for model_key in ['primary', 'secondary', 'tertiary']:
+    if model_key in tracker.models:
+        model_info = tracker.models[model_key]
+        size_gb = model_info.get('estimated_size_gb', 0)
+        total_size += size_gb
+        if model_info.get('subagent_capable', False):
+            subagent_models.append(model_info.get('name', 'unknown'))
+
+print('🤖 Aiden AI Agent Active')
+print()
+print('Subagent Mode Check:')
+print(f'  Total model size for subagent capability: ~{total_size} GB')
+print()
+print('Models currently configured:')
+for model_key in ['primary', 'secondary', 'tertiary']:
+    if model_key in tracker.models:
+        model = tracker.models[model_key]
+        size = model.get('estimated_size_gb', 0)
+        name = model.get('name', 'unknown')
+        print(f'  - {name}: ~{size} GB')
+print()
+print('Subagent Mode Request:')
+print('  Aiden can enable subagent mode to coordinate additional specialized models.')
+print('  This will add the above model sizes to your system.')
+print()
+response = input('Enable subagent mode? (yes/no): '.strip().lower())
+if response in ['yes', 'y']:
+    print('✅ Enabling subagent mode...')
+    print(f'   Downloading/models adding ~{total_size} GB of model files...')
+    print('   Ensuring sufficient system resources...')
+else:
+    print('✅ Subagent mode disabled. Aiden operating in normal mode.')
+print()
+print('🤖 Aiden ready to coordinate: Qwen-7B + Llama-1B + Gemma-2B')
+"
+
+echo ""
+echo "================================================================="
+echo "   Aiden AI Agent - Subagent Mode with Cost Awareness"
+echo "================================================================="
+echo ""
+echo "🔄 Initializing Aiden with subagent capability check..."
+python3 -c "
+import sys
+sys.path.insert(0, '$ENROOT_ROOT/opt/aiden/scripts')
+from credit_response import CreditTracker
+
+tracker = CreditTracker()
+
+# Display the cost/requirements info
+tracker.request_subagent_permission()
+"
+
+echo ""
+echo "Usage: aiden 'your question here'"
+echo "      aiden chat         # Interactive - prompts for subagent permission"
+echo "================================================================="
+AGENTLAUNCHER
+chmod +x "$AIDEN/bin/aiden"
+echo "✅ Updated aiden launcher with cost warnings"

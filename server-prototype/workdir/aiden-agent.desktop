@@ -1,0 +1,15 @@
+[Desktop Entry]
+Name=Aiden AI Agent
+Comment=AI Assistant with enforced model credit and personality layer
+Exec=aiden %k
+Terminal=false
+Icon=utilities-terminal
+Categories=Utility;Education;Science;
+Keywords=ai chatbot assistant model.
+License=MIT
+PKGEOF
+
+echo "✅ Created aiden-agent.desktop"
+echo ""
+echo "PKGBUILD contents:"
+cat "$AIDEN/PKGBUILD"

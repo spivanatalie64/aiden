@@ -1,0 +1,14 @@
+{
+  "model_id": "google/gemma-2b-it",
+  "model_name": "Gemma 2B It",
+  "developer": "Google DeepMind",
+  "parameters": "2B",
+  "architecture": "Gemma",
+  "release_date": "2024",
+  "license": "Google Gemma License",
+  "description": "Base model for Aiden multi-model orchestration",
+  "credit_required": true,
+  "credit_format": "header",
+  "personality_layer": "Aiden 1.0.0",
+  "personality_characteristics": ["helpful", "accurate", "concise"]
+}
