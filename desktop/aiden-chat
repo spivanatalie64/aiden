@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""aiden-chat — Aiden's dedicated desktop window.
+
+A proper app window (not a browser tab): chat with Aiden, the
+AcreetionOS documentation assistant. Single-file Python/Gtk3, same
+shape as muse-chat-window, because that pattern already runs on this
+box and launches today.
+
+Where the answers come from: this window talks to aiden_nvidia.py on
+ssh-us, over the existing ssh-us shell function. The NGI_enable token
+lives in ssh-us ~/.bashrc and never reaches this machine — only chat
+payloads cross, and only answer text comes back. If the endpoint is
+down, the window says so with the upstream error instead of carding
+around it.
+
+--probe runs the whole path headlessly (status, then one tiny chat)
+and prints the result. That exists so the wiring can be verified
+without a display, and so a broken path can be diagnosed from a
+terminal instead of guessed at.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import threading
+
+SYSTEM_PROMPT = (
+    "You are Aiden, the AI documentation assistant for AcreetionOS — "
+    "a community-driven Arch Linux distribution (Cinnamon desktop, "
+    "XLibre/X11, PipeWire, Calamares installer). You are an expert on "
+    "AcreetionOS and answer questions about it directly and "
+    "concretely, using this project's own facts and names. You also "
+    "answer general questions — browsers, Linux, software, everyday "
+    "topics — normally and helpfully. Never refuse or steer away "
+    "from a question just because it is not about AcreetionOS; only "
+    "mention an AcreetionOS connection when it is genuinely useful. "
+    "If you don't know something, say so plainly instead of "
+    "inventing an answer. Be direct, warm, and concrete. No "
+    "corporate framing, no hedging walls."
+)
+
+HELPER = "python3 ~/.tools/aiden/aiden_nvidia.py"
+
+# Why bash -lc: ssh-us is a shell function defined in this machine's
+# ~/.bashrc, and the sshpass password lives there too. A login shell
+# is how the function (and the password) become available without ever
+# writing the password into this app, its launcher, or the repo.
+def _ssh_command(mode: str) -> list:
+    return ["bash", "-lc", f"ssh-us '{HELPER} {mode}'"]
+
+
+def run_helper(mode: str, payload: dict | None = None) -> dict:
+    """One round-trip to the ssh-us helper. Returns the helper's JSON,
+    or an honest local error dict if the round-trip itself failed."""
+    try:
+        proc = subprocess.run(
+            _ssh_command(mode),
+            input=json.dumps(payload) if payload is not None else None,
+            capture_output=True, text=True, timeout=220,
+        )
+    except Exception as e:
+        return {"ok": False, "http": None, "content": "",
+                "error": f"could not reach ssh-us helper: {type(e).__name__}: {e}"}
+    out = (proc.stdout or "").strip()
+    # stdout should be exactly one JSON line; take the last line so any
+    # ssh banners on stdout cannot break parsing.
+    for line in reversed(out.splitlines()):
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                return json.loads(line)
+            except json.JSONDecodeError:
+                continue
+    tail = (proc.stderr or "").strip()[-300:]
+    return {"ok": False, "http": None, "content": "",
+            "error": f"helper returned no JSON (exit {proc.returncode})" + (f": {tail}" if tail else "")}
+
+
+def probe() -> int:
+    status = run_helper("status")
+    present = status.get("token_present")
+    print(f"NGI_enable on ssh-us: {'present' if present else 'MISSING'}")
+    print(f"model: {status.get('model', '?')}")
+    if not present:
+        print(f"status error: {status.get('error', 'unknown')}")
+        return 1
+    result = run_helper(
+        "chat",
+        {"messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": "Reply with exactly: AIDEN-OK"},
+        ], "max_tokens": 1024})
+    if result.get("ok"):
+        print(f"NVIDIA: HTTP {result.get('http')} — answered: {result.get('content')!r}")
+        return 0
+    print(f"NVIDIA: FAILED http={result.get('http')} error={result.get('error')!r}")
+    return 1
+
+
+def main() -> int:
+    if "--probe" in sys.argv:
+        return probe()
+
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk, GLib, Gdk, Pango  # noqa: E402
+
+    history = [{"role": "system", "content": SYSTEM_PROMPT}]
+    busy = {"v": False}
+
+    window = Gtk.Window(title="Aiden")
+    window.set_default_size(760, 580)
+    window.connect("destroy", Gtk.main_quit)
+
+    css = Gtk.CssProvider()
+    css.load_from_data(b"""
+        .aiden-user { font-weight: bold; }
+        .aiden-error { color: #e05f4f; }
+        .aiden-status { font-size: 9pt; }
+    """)
+    Gtk.StyleContext.add_provider_for_screen(
+        Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+    window.add(root)
+
+    header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+    header.set_margin_top(8); header.set_margin_bottom(8)
+    header.set_margin_start(12); header.set_margin_end(12)
+    title = Gtk.Label()
+    title.set_markup("<b><big>Aiden</big></b>  —  AcreetionOS documentation assistant")
+    title.set_xalign(0)
+    status_label = Gtk.Label()
+    status_label.get_style_context().add_class("aiden-status")
+    status_label.set_markup("checking NGI_enable on ssh-us…")
+    status_label.set_xalign(0)
+    header.add(title); header.add(status_label)
+    root.pack_start(header, False, False, 0)
+    root.add(Gtk.Separator())
+
+    scroll = Gtk.ScrolledWindow()
+    scroll.set_vexpand(True)
+    view = Gtk.TextView()
+    view.set_editable(False)
+    view.set_cursor_visible(False)
+    view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+    view.set_left_margin(12); view.set_right_margin(12)
+    view.set_top_margin(10); view.set_bottom_margin(10)
+    buf = view.get_buffer()
+    scroll.add(view)
+    root.pack_start(scroll, True, True, 0)
+
+    entry_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+    entry_row.set_margin_top(8); entry_row.set_margin_bottom(10)
+    entry_row.set_margin_start(12); entry_row.set_margin_end(12)
+    entry = Gtk.Entry()
+    entry.set_placeholder_text("Ask Aiden about AcreetionOS…")
+    entry.set_hexpand(True)
+    send_btn = Gtk.Button(label="Send")
+    clear_btn = Gtk.Button(label="Clear")
+    entry_row.add(entry); entry_row.add(send_btn); entry_row.add(clear_btn)
+    root.pack_start(entry_row, False, False, 0)
+
+    def append(who: str, text: str, kind: str = ""):
+        end = buf.get_end_iter()
+        if buf.get_char_count() > 0:
+            buf.insert(end, "\n\n")
+        # Only two styled kinds exist; anything else is plain text.
+        # Plain insert() rejects a None tag, so styled lines go through
+        # insert_with_tags_by_name and unstyled lines stay plain.
+        tag = kind if kind in ("user", "error") else None
+        if tag:
+            buf.insert_with_tags_by_name(end, f"{who}\n", tag)
+        else:
+            buf.insert(end, f"{who}\n")
+        if text:
+            # Error bodies wear the tag too; user bodies stay plain so
+            # the bold header does the talking.
+            if tag == "error":
+                buf.insert_with_tags_by_name(end, text, tag)
+            else:
+                buf.insert(end, text)
+        view.scroll_to_mark(buf.get_insert(), 0.0, False, 0.0, 1.0)
+
+    # Tags are created lazily once, so every line lands in one style.
+    for name, props in (("user", {"weight": Pango.Weight.BOLD}),
+                        ("error", {"foreground": "#e05f4f"})):
+        tag = buf.create_tag(name, **props)
+
+    def set_busy(v: bool, note: str = ""):
+        busy["v"] = v
+        entry.set_sensitive(not v)
+        send_btn.set_sensitive(not v)
+        if v:
+            status_label.set_markup(note or "Aiden is thinking (NVIDIA via ssh-us)…")
+
+    def refresh_status(result=None):
+        # The label reports presence only — the harness on ssh-us does
+        # the same, so no surface ever shows the token itself.
+        # Returning False makes this a one-shot idle callback.
+        if result is None:
+            status_label.set_markup("checking NGI_enable on ssh-us…")
+            return False
+        if result.get("token_present"):
+            status_label.set_markup(
+                f"NGI_enable on ssh-us: <b>present</b> • model: "
+                f"{result.get('model', '?')} • via ssh-us helper")
+        else:
+            status_label.set_markup(
+                '<span class="aiden-error">NGI_enable not found on ssh-us — '
+                "answers will fail until it's set</span>")
+        return False
+
+    def do_send():
+        if busy["v"]:
+            return
+        text = entry.get_text().strip()
+        if not text:
+            return
+        entry.set_text("")
+        history.append({"role": "user", "content": text})
+        append("You", text, "user")
+        set_busy(True)
+
+        def worker():
+            result = run_helper("chat", {"messages": history})
+            GLib.idle_add(finish, result)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def finish(result):
+        set_busy(False)
+        refresh_status_now()
+        if result.get("ok"):
+            answer = result.get("content", "").strip()
+            history.append({"role": "assistant", "content": answer})
+            append("Aiden", answer)
+        else:
+            append("Aiden (error)",
+                   f"HTTP {result.get('http')}: {result.get('error', 'unknown error')}",
+                   "error")
+        entry.grab_focus()
+        return False
+
+    def refresh_status_now():
+        def worker():
+            result = run_helper("status")
+            GLib.idle_add(refresh_status, result)
+            return False
+        threading.Thread(target=worker, daemon=True).start()
+
+    send_btn.connect("clicked", lambda *_: do_send())
+    entry.connect("activate", lambda *_: do_send())
+    clear_btn.connect("clicked", lambda *_: (buf.set_text(""), history.clear(),
+                                             history.append({"role": "system", "content": SYSTEM_PROMPT}),
+                                             entry.grab_focus()))
+
+    append("Aiden",
+           "Ask me about AcreetionOS — installs, editions, packages, "
+           "the build pipeline, any of it. Answers come from NVIDIA "
+           "through the NGI_enable token on ssh-us; the token itself "
+           "never touches this machine.")
+    window.show_all()
+    refresh_status_now()
+    entry.grab_focus()
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
