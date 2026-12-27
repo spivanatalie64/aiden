@@ -1,0 +1,1 @@
+Why: Aiden needed a desktop presence that harnesses the NGI_enable token without moving it off ssh-us. Dropdown-in-panel + GTK window + ssh-us helper keeps the secret on the box that owns it; errors stay verbatim so a down backend looks down. Refs #2.
