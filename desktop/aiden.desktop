@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Aiden
+GenericName=AI Documentation Assistant
+Comment=Aiden — AI documentation assistant for AcreetionOS (NVIDIA via the NGI_enable token on ssh-us)
+Exec=/home/natalie/.local/bin/aiden-chat
+Icon=aiden
+Terminal=false
+Categories=Development;Utility;
+Keywords=aiden;acreetionos;docs;documentation;ai;nvidia;
+StartupNotify=true
+StartupWMClass=aiden-chat

@@ -1,0 +1,7 @@
+{
+    "uuid": "aiden@acreetionos",
+    "name": "Aiden",
+    "description": "Aiden top-bar dropdown: NVIDIA harness status for the NGI_enable token on ssh-us, with quick actions into the Aiden desktop app.",
+    "icon": "aiden",
+    "max-instances": 1
+}

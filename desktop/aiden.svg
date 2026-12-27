@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Aiden icon: a docs page with an A. Hand-drawn geometric SVG so the
+     repo carries its own icon and install.sh never needs the network. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <rect x="6" y="6" width="116" height="116" rx="22" fill="#232629"/>
+  <rect x="30" y="24" width="68" height="84" rx="6" fill="#f2f2f2"/>
+  <rect x="38" y="34" width="52" height="6" rx="3" fill="#9a9a9a"/>
+  <rect x="38" y="46" width="52" height="6" rx="3" fill="#c4c4c4"/>
+  <path d="M64 54 L82 94 L72 94 L64 74 L56 94 L46 94 Z" fill="#2f6f4e"/>
+  <rect x="56" y="82" width="16" height="4" fill="#2f6f4e"/>
+</svg>
