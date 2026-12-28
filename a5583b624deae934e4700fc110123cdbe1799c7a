@@ -1,0 +1,1 @@
+Why: Aiden needed grounding in the actual shipped system, not model memory. Harvesting the ISO rootfs on the local server makes every PDF traceable to a source file; the manifest carries sha256 per PDF so accuracy is checkable, not asserted. Refs #4.
