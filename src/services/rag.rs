@@ -1,6 +1,6 @@
+use crate::services::{OllamaMessage, OllamaService, QdrantService};
+use crate::state::{ChatMessage, Source, SourceType};
 use anyhow::Result;
-use crate::state::{Source, SourceType, ChatMessage};
-use crate::services::{OllamaService, QdrantService, OllamaMessage};
 use std::fmt;
 
 #[derive(Clone)]
@@ -44,11 +44,10 @@ impl RAGService {
     }
 
     pub async fn query(&self, question: &str) -> Result<ChatMessage> {
-        let query_embedding = self.ollama
-            .embeddings(&self.embed_model, question)
-            .await?;
+        let query_embedding = self.ollama.embeddings(&self.embed_model, question).await?;
 
-        let local_hits = self.qdrant
+        let local_hits = self
+            .qdrant
             .search(&query_embedding, self.max_results)
             .await?;
 

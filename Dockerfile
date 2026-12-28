@@ -1,4 +1,8 @@
-FROM rust:1.85 AS builder
+# why: stay on bookworm so the builder glibc matches the debian:bookworm-slim
+# runtime stage; a trixie-based rust image links a newer glibc and the binary
+# dies at startup on the slim image. 1.100 matches what dev/CI use and meets
+# the current dependency MSRVs (uuid 1.30 -> 1.89, icu/encoding_rs -> 1.88).
+FROM rust:1.100-bookworm AS builder
 
 WORKDIR /build
 
